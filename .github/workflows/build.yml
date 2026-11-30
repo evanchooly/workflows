@@ -66,6 +66,9 @@ jobs:
           distribution: temurin
           server-id: central
           cache: maven
+          # A reuseBuild leg's ~/.m2 comes from the caller's build cache (restored below), plus whatever its own flags
+          # pull in. setup-java saves a key only once, so it must not save that repository under the shared key.
+          cache-read-only: ${{ inputs.reuseBuild }}
 
       - name: Find maven
         id: maven
