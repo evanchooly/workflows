@@ -11,6 +11,13 @@ on:
         required: false
         type: string
         default: ""
+      maven-mirror:
+        description: >-
+          Try Google's mirror of Maven Central before Central itself, which rate limits GitHub's shared runners (HTTP
+          429). Also downloads Maven itself through the mirror when the build uses the Maven wrapper.
+        required: false
+        type: boolean
+        default: false
     secrets:
       AUTOMERGE_TOKEN:
         description: >-
@@ -29,6 +36,7 @@ jobs:
       java: ${{ inputs.java }}
       os: ubuntu-latest
       maven-flags: ${{ inputs.maven-flags }}
+      maven-mirror: ${{ inputs.maven-mirror }}
   dependabot:
     if: ${{ github.actor == 'dependabot[bot]' && github.event_name == 'pull_request' }}
     name: Automerge dependabot PRs

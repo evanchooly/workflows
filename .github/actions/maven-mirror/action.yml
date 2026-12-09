@@ -1,0 +1,48 @@
+name: Maven Central mirror
+description: >-
+  Makes later Maven runs in the job try Google's mirror of Maven Central before Central itself, which rate limits
+  GitHub's shared runners (HTTP 429), and makes the Maven wrapper download Maven from the mirror. Use it after
+  actions/setup-java, whose ~/.m2/settings.xml it adds the mirror to.
+runs:
+  using: composite
+  steps:
+    - name: Use Google's Maven Central mirror
+      shell: bash
+      run: |
+        # The mirror goes into the user settings, which every Maven version and launcher reads (MAVEN_ARGS isn't read
+        # before Maven 3.9 or by the jar-based wrapper). Central stays as the fallback for anything the mirror doesn't
+        # have yet, such as a release minutes old.
+        settings="$HOME/.m2/settings.xml"
+        profile='  <profiles>
+            <profile>
+              <id>google-maven-central</id>
+              <repositories>
+                <repository>
+                  <id>google-maven-central</id>
+                  <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+                  <snapshots><enabled>false</enabled></snapshots>
+                </repository>
+              </repositories>
+              <pluginRepositories>
+                <pluginRepository>
+                  <id>google-maven-central</id>
+                  <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+                  <snapshots><enabled>false</enabled></snapshots>
+                </pluginRepository>
+              </pluginRepositories>
+            </profile>
+          </profiles>
+          <activeProfiles>
+            <activeProfile>google-maven-central</activeProfile>
+          </activeProfiles>'
+        if [ ! -f "$settings" ]; then
+          mkdir -p "$(dirname "$settings")"
+          printf '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">\n%s\n</settings>\n' "$profile" > "$settings"
+        elif grep -q -e '<profiles>' -e '<activeProfiles>' "$settings"; then
+          echo "::warning::$settings already has profiles; not adding the Maven Central mirror"
+        else
+          content=$(cat "$settings")
+          [[ "$content" == *"</settings>"* ]] || { echo "::error::No </settings> in $settings"; exit 1; }
+          printf '%s%s\n</settings>\n' "${content%</settings>*}" "$profile" > "$settings"
+        fi
+        echo "MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2" >> "$GITHUB_ENV"
