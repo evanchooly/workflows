@@ -11,6 +11,13 @@ on:
         required: false
         type: string
         default: ''
+      maven-mirror:
+        description: >-
+          Try Google's mirror of Maven Central before Central itself, which rate limits GitHub's shared runners (HTTP
+          429). Also downloads Maven itself through the mirror when the build uses the Maven wrapper.
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   CodeAudits:
@@ -27,6 +34,10 @@ jobs:
           distribution: temurin
           server-id: central
           cache: maven
+
+      - name: Use Google's Maven Central mirror
+        if: inputs.maven-mirror
+        uses: evanchooly/workflows/.github/actions/maven-mirror@master
 
       - name: Find maven
         id: maven
