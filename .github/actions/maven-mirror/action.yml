@@ -38,7 +38,8 @@ runs:
         if [ ! -f "$settings" ]; then
           mkdir -p "$(dirname "$settings")"
           printf '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">\n%s\n</settings>\n' "$profile" > "$settings"
-        elif grep -q -e '<profiles>' -e '<activeProfiles>' "$settings"; then
+        # any opening tag form: <profiles>, <profiles >, <profiles/>, or a tag split across lines
+        elif grep -q -E '<(profiles|activeProfiles)([[:space:]>/]|$)' "$settings"; then
           echo "::warning::$settings already has profiles; not adding the Maven Central mirror"
         else
           content=$(cat "$settings")
