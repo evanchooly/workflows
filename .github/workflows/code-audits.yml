@@ -33,7 +33,16 @@ jobs:
           java-version: ${{ inputs.java }}
           distribution: temurin
           server-id: central
-          cache: maven
+
+      # Not setup-java's cache: its key is the same in every job and is saved only once. Audits skip the tests and often
+      # finish first, so they would save a repository without the test runner for the builds to restore.
+      - name: Cache Maven artifacts
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-audits-${{ runner.os }}-${{ hashFiles('**/pom.xml', '**/.mvn/wrapper/maven-wrapper.properties', '**/.mvn/extensions.xml') }}
 
       - name: Use Google's Maven Central mirror
         if: inputs.maven-mirror
