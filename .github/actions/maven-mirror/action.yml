@@ -1,7 +1,8 @@
 name: Maven Central mirror
 description: >-
   Makes later Maven runs in the job try Google's mirror of Maven Central before Central itself, which rate limits
-  GitHub's shared runners (HTTP 429), and makes the Maven wrapper download Maven from the mirror. Use it after
+  GitHub's shared runners (HTTP 429), sends the JBoss repositories that dependency POMs declare to the mirror, and
+  makes the Maven wrapper download Maven from the mirror. Use it after
   actions/setup-java, whose ~/.m2/settings.xml it adds the mirror to.
 runs:
   using: composite
@@ -13,7 +14,18 @@ runs:
         # before Maven 3.9 or by the jar-based wrapper). Central stays as the fallback for anything the mirror doesn't
         # have yet, such as a release minutes old.
         settings="$HOME/.m2/settings.xml"
-        profile='  <profiles>
+        # Dependency POMs (jboss-parent, the CDI API, jandex...) declare JBoss's repositories, which Maven 3.9 contacts
+        # for every artifact. When repository.jboss.org is down it answers 503 after a minute, and with retries a build
+        # stalls for many minutes per request, so those repositories go to the Central mirror instead.
+        # shortcut: matches JBoss repositories by id (from the POMs that declare them), add an id if a new one shows up.
+        profile='  <mirrors>
+            <mirror>
+              <id>google-maven-central-for-jboss</id>
+              <mirrorOf>jboss-public-repository-group,jboss-public-repository,jboss-releases-repository,jboss-snapshots-repository,repository.jboss.org,jboss-repo,jbossThirdParty,public-jboss,public-jboss-plugins,thirdparty-uploads,jboss.org,jboss-public-releases-repository-group,jboss-deprecated-repository,jboss</mirrorOf>
+              <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+            </mirror>
+          </mirrors>
+          <profiles>
             <profile>
               <id>google-maven-central</id>
               <repositories>
@@ -39,8 +51,8 @@ runs:
           mkdir -p "$(dirname "$settings")"
           printf '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">\n%s\n</settings>\n' "$profile" > "$settings"
         # any opening tag form: <profiles>, <profiles >, <profiles/>, or a tag split across lines
-        elif grep -q -E '<(profiles|activeProfiles)([[:space:]>/]|$)' "$settings"; then
-          echo "::warning::$settings already has profiles; not adding the Maven Central mirror"
+        elif grep -q -E '<(mirrors|profiles|activeProfiles)([[:space:]>/]|$)' "$settings"; then
+          echo "::warning::$settings already has mirrors or profiles; not adding the Maven Central mirror"
         else
           content=$(cat "$settings")
           [[ "$content" == *"</settings>"* ]] || { echo "::error::No </settings> in $settings"; exit 1; }

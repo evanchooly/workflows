@@ -14,7 +14,8 @@ on:
       maven-mirror:
         description: >-
           Try Google's mirror of Maven Central before Central itself, which rate limits GitHub's shared runners (HTTP
-          429). Also downloads Maven itself through the mirror when the build uses the Maven wrapper.
+          429), and use it in place of the JBoss repositories that dependency POMs declare. Also downloads Maven itself
+          through the mirror when the build uses the Maven wrapper.
         required: false
         type: boolean
         default: false
